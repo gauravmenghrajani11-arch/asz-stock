@@ -84,7 +84,7 @@ async function checkAccess() {
   try { const s = await getDoc(doc(db, "config", "access")); access = s.exists() ? { emails: [], names: {}, ...s.data() } : { emails: [], names: {} }; }
   catch (_) { access = { emails: [], names: {} }; }
   const email = (user.email || "").toLowerCase();
-  if (!isOwner && !access.emails.includes(email)) { $("naEmail").textContent = user.email; show("noaccess"); return; }
+  // Open to every Google account (Gaurav's choice). Owner-only: Gaurav panel, AI key, bill edits.
   if (!staff) staff = isOwner ? "Gaurav" : (access.names?.[email] || "");
   show("app"); $("ownerBtn").hidden = !isOwner;
   $("who").textContent = user.email; showStaff(); start();
