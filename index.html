@@ -103,9 +103,9 @@ section.panel{margin-top:32px;border-top:3px solid var(--ink);padding-top:20px}
 <!-- No access -->
 <div id="noaccess" class="full" hidden><div class="center"><div class="box">
   <h2>Ask Gaurav to add you</h2>
-  <p class="sub" style="margin:0">This Google account is not on the staff list yet:</p>
+  <p class="sub" style="margin:0">This Google account is not on the team list yet:</p>
   <p><b id="naEmail"></b></p>
-  <p class="sub" style="margin:0">Gaurav adds it in Gaurav panel → Staff. Then press Check again.</p>
+  <p class="sub" style="margin:0">Gaurav adds it in Gaurav panel → Team. Then press Check again.</p>
   <div class="row"><button class="btn dark" id="naRetry">Check again</button><button class="btn ghost" id="naOut">Use another account</button></div>
 </div></div></div>
 
@@ -166,7 +166,7 @@ section.panel{margin-top:32px;border-top:3px solid var(--ink);padding-top:20px}
   <section class="panel" id="owner" hidden>
     <div class="top"><h2 style="margin:0">Gaurav panel</h2><button class="btn ghost" id="oClose">Close</button></div>
 
-    <h3>Staff report</h3>
+    <h3>Team report</h3>
     <div class="row" style="margin:0 0 10px"><input id="oDay" type="date" style="width:auto"><button class="btn dark" id="oAi">AI summary</button></div>
     <div id="oSum" class="slip" hidden style="white-space:pre-wrap"></div>
     <div id="oBody"></div>
@@ -183,10 +183,10 @@ section.panel{margin-top:32px;border-top:3px solid var(--ink);padding-top:20px}
       <div class="row" style="margin:0" id="bSaveRow" hidden><button class="btn ok" id="bSave">Add all to stock</button><button class="btn ghost" id="bClear">Clear</button></div>
     </div>
 
-    <h3 style="margin-top:28px">Staff names</h3>
+    <h3 style="margin-top:28px">Team names</h3>
     <p class="sub" style="margin:0 0 8px">Anyone with the link can sign in with any Google account. Add a name here so that person's email shows as their name.</p>
     <ul class="list" id="accList"></ul>
-    <form id="accForm" class="edit" style="margin-top:8px"><div><label>Name</label><input id="accName" placeholder="Gyanesh"></div><div><label>Google email</label><input id="accEmail" type="email" placeholder="name@gmail.com"></div><div style="align-self:end"><button class="btn dark" style="width:100%">Add staff</button></div></form>
+    <form id="accForm" class="edit" style="margin-top:8px"><div><label>Name</label><input id="accName" placeholder="Gyanesh"></div><div><label>Google email</label><input id="accEmail" type="email" placeholder="name@gmail.com"></div><div style="align-self:end"><button class="btn dark" style="width:100%">Add team</button></div></form>
 
     <h3 style="margin-top:28px">Settings</h3>
     <div class="edit"><div><label>Gemini AI key</label><input id="keyIn" type="password" autocomplete="off" placeholder="Paste key"></div><div style="align-self:end"><button class="btn dark" id="keySave" style="width:100%">Save key</button></div></div>

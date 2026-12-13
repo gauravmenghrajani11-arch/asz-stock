@@ -98,7 +98,7 @@ function start() {
   unsubs.push(onSnapshot(collection(db, "entries"), s => { entries = []; s.forEach(d => entries.push({ ...d.data(), id: d.id })); draw(); }, e => toast("Could not load entries: " + e.code)));
 }
 
-// ---------- staff picker ----------
+// ---------- team picker ----------
 function staffNames() { return [...new Set([...Object.values(access.names || {}), ...DEFAULT_STAFF, ...(isOwner ? ["Gaurav"] : [])])].filter(Boolean); }
 function showStaff() { $("staffBtn").textContent = "Counting as: " + (staff || "—"); $("staffPick").hidden = !!staff; $("staffList").innerHTML = staffNames().map(n => `<button class="btn ghost" style="font-size:18px;min-height:52px" data-s="${esc(n)}">${esc(n)}</button>`).join(""); }
 function setStaff(n) { staff = n.trim().slice(0, 30); ls.set("asz_staff", staff); showStaff(); }
@@ -197,7 +197,7 @@ async function gemini(parts, { model = "gemini-flash-lite-latest", fallback = "g
     } catch (e) { if (m === fallback) throw e; }
   }
 }
-const RULES = `You are the stock assistant of A Sports Zone, a sports shop in Jodhpur, India. Staff speak Hindi, English or Hinglish; the text is speech-to-text and may have errors or Devanagari.
+const RULES = `You are the stock assistant of A Sports Zone, a sports shop in Jodhpur, India. The team speaks Hindi, English or Hinglish; the text is speech-to-text and may have errors or Devanagari.
 Floors: G = ground/neeche, F1 = first/pehli/upar, F2 = second/dusri, GD = godown/godam.
 Actions:
 - "add" (reason "count") for stock counted or found. Default.
@@ -438,7 +438,7 @@ $("oAi").onclick = async () => {
   const data = Object.fromEntries(Object.entries(by).map(([n, s]) => [n, { added: s.add, removed: s.rem, sold: s.sold, moved: s.moved, newItems: s.newItems.size, byCategory: s.cats, said: Object.values(s.phrases).slice(-40).map(p => p.said + " => " + p.res.join(", ")) }]));
   const noPrice = Object.values(items).filter(i => !i.price && !i.mrp).length, check = Object.values(items).filter(i => i.hsnCheck).length;
   $("oSum").textContent = "Thinking…"; $("oAi").disabled = true;
-  try { const r = await gemini([{ text: `Write a short stock-taking report for Gaurav, owner of A Sports Zone (sports shop, Jodhpur). Plain simple English, at most 10 short lines, no markdown. For each staff member: pieces added, removed/sold, moved, main categories, and anything odd (big removals, many corrections, unclear speech). End with one line of what to fix today. Items with no price: ${noPrice}. Items whose HSN needs confirming: ${check}. Day: ${$("oDay").value}. Data: ${JSON.stringify(data).slice(0, 15000)}. Answer JSON {"report": "..."}` }], { model: "gemini-flash-latest", fallback: "gemini-flash-lite-latest" });
+  try { const r = await gemini([{ text: `Write a short stock-taking report for Gaurav, owner of A Sports Zone (sports shop, Jodhpur). Plain simple English, at most 10 short lines, no markdown. For each team member: pieces added, removed/sold, moved, main categories, and anything odd (big removals, many corrections, unclear speech). End with one line of what to fix today. Items with no price: ${noPrice}. Items whose HSN needs confirming: ${check}. Day: ${$("oDay").value}. Data: ${JSON.stringify(data).slice(0, 15000)}. Answer JSON {"report": "..."}` }], { model: "gemini-flash-latest", fallback: "gemini-flash-lite-latest" });
     $("oSum").textContent = r.report || "No summary."; }
   catch (e) { $("oSum").textContent = "AI summary failed: " + e.message; } finally { $("oAi").disabled = false; }
 };
@@ -451,7 +451,7 @@ function renderMovers() {
   const slow = rows.filter(r => r.st > 0 && !r.sd && (r.it.createdAt || 0) < since).sort((a, b) => valOf(b) - valOf(a)).slice(0, 15);
   const catS = {}; for (const r of rows) { const k = r.it.category || "Other"; catS[k] = (catS[k] || 0) + r.sd; }
   const li = (r, x) => `<tr><td style="text-align:left">${esc(r.it.name)}${overQty(r.st, s90[r.it.code], r.it) ? ` <span class="new">▲ OVER QTY</span>` : ""}<div class="code">${esc(r.it.code)}</div></td><td>${r.sd}</td><td>${r.st}</td><td>${x}</td></tr>`;
-  $("movers").innerHTML = `<div class="scards"><div class="scard"><h3>Selling fast</h3>${fast.length ? `<table class="ctab"><tr class="sub"><td style="text-align:left">Item</td><td>Sold</td><td>Stock</td><td>Days left</td></tr>${fast.map(r => li(r, r.left == null ? "" : `<b style="color:${r.left < 15 ? "var(--red)" : "inherit"}">${r.left}${r.left < 15 ? " · reorder" : ""}</b>`)).join("")}</table>` : `<p class="sub">No sales yet in this period. Sales count when staff say “bik gaya” or press Sold.</p>`}</div>
+  $("movers").innerHTML = `<div class="scards"><div class="scard"><h3>Selling fast</h3>${fast.length ? `<table class="ctab"><tr class="sub"><td style="text-align:left">Item</td><td>Sold</td><td>Stock</td><td>Days left</td></tr>${fast.map(r => li(r, r.left == null ? "" : `<b style="color:${r.left < 15 ? "var(--red)" : "inherit"}">${r.left}${r.left < 15 ? " · reorder" : ""}</b>`)).join("")}</table>` : `<p class="sub">No sales yet in this period. Sales count when the team says “bik gaya” or press Sold.</p>`}</div>
   <div class="scard"><h3 style="color:var(--red)">● Not selling: sell fast</h3>${slow.length ? `<table class="ctab"><tr class="sub"><td style="text-align:left">Item</td><td>Sold</td><td>Stock</td><td>Value</td></tr>${slow.map(r => li(r, inr(valOf(r)))).join("")}</table><p class="sub">Put on offer, display in front, or push online.</p>` : `<p class="sub">Nothing stuck in this period.</p>`}</div>
   <div class="scard"><h3>Sales by category</h3><table class="ctab">${Object.entries(catS).filter(x => x[1]).sort((a, b) => b[1] - a[1]).map(([c, v]) => `<tr><td style="text-align:left">${esc(c)}</td><td>${v} pcs</td></tr>`).join("") || `<tr><td class="sub">No sales yet</td></tr>`}</table></div></div>`;
 }
@@ -520,10 +520,10 @@ $("bSave").onclick = async e => {
   finally { e.target.disabled = false; }
 };
 
-// staff access
+// team access
 function renderAccess() {
   if (!ownerOpen) return; const em = access.emails || [];
-  $("accList").innerHTML = em.length ? em.map(m => `<li><div class="grow">${esc(access.names?.[m] || "")}<div class="code">${esc(m)}</div></div><button class="btn ghost" data-rm="${esc(m)}">Remove</button></li>`).join("") : `<div class="empty">No staff added yet</div>`;
+  $("accList").innerHTML = em.length ? em.map(m => `<li><div class="grow">${esc(access.names?.[m] || "")}<div class="code">${esc(m)}</div></div><button class="btn ghost" data-rm="${esc(m)}">Remove</button></li>`).join("") : `<div class="empty">No team added yet</div>`;
 }
 $("accForm").onsubmit = async e => { e.preventDefault(); const m = $("accEmail").value.trim().toLowerCase(), n = $("accName").value.trim(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m)) { toast("Enter a valid Google email"); return; }
   const emails = [...new Set([...(access.emails || []), m])], names = { ...(access.names || {}), [m]: n || m.split("@")[0] };
