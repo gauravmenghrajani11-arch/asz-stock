@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ASZ Stock</title>
+<meta name="theme-color" content="#0b6e4f">
+<meta name="description" content="A Sports Zone stock counter: voice entry, floors, barcode tags, supplier bills.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fff;--ink:#151716;--mute:#5d6661;--line:#e3e7e4;--card:#f5f7f5;--red:#c4122f;--green:#0b6e4f;--greenbg:#e3f4ec;--redbg:#fde6ea}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111312);--ink:light-dark(#151716,#eef1ef);--mute:light-dark(#5d6661,#9aa49e);--line:light-dark(#e3e7e4,#2a2f2c);--card:light-dark(#f5f7f5,#1a1e1c);--red:light-dark(#c4122f,#ff5c72);--green:light-dark(#0b6e4f,#3fcf9a);--greenbg:light-dark(#e3f4ec,#123227);--redbg:light-dark(#fde6ea,#3a1219)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:env(safe-area-inset-bottom,0px)}
+[hidden]{display:none!important}
+.wrap{max-width:1180px;margin:0 auto;padding-block:max(14px,env(safe-area-inset-top,0px)) 48px;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+h1{font:700 clamp(26px,5vw,38px)/1.05 "Inter Tight",Inter,sans-serif;letter-spacing:-.02em;margin:0}
+h2{font:700 20px/1.2 "Inter Tight",Inter,sans-serif;margin:0 0 10px}
+h3{font:700 18px/1.2 "Inter Tight",Inter,sans-serif;margin:0 0 6px}
+.grid{display:grid;gap:28px}
+@media(min-width:900px){.grid{grid-template-columns:minmax(0,5fr) minmax(0,6fr)}}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:12px}
+.big{font:700 clamp(52px,12vw,84px)/1 "Inter Tight",sans-serif;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.sub{color:var(--mute);font-size:14px}
+.floors{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}
+.fl{border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:14px;padding:10px 4px;text-align:center;cursor:pointer;font:inherit}
+.fl b{display:block;font:700 22px/1.1 "Inter Tight",sans-serif}
+.fl span{font-size:12px;color:var(--mute)}
+.fl.on{border-color:var(--ink);background:var(--ink);color:var(--bg)}
+.fl.on span{color:inherit;opacity:.8}
+.mic{display:flex;gap:12px;align-items:center}
+.micbtn{flex:none;width:84px;height:84px;border-radius:50%;border:0;background:var(--red);color:#fff;cursor:pointer;display:grid;place-items:center}
+.micbtn.small{width:56px;height:56px}
+.micbtn.live{animation:pulse 1.2s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 14px color-mix(in srgb,var(--red) 25%,transparent)}}
+@media(prefers-reduced-motion:reduce){.micbtn.live{animation:none;outline:4px solid var(--red);outline-offset:4px}}
+.micbtn svg{width:34px;height:34px}
+.say{flex:1}
+.say form{display:flex;gap:8px}
+input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
+button{font:inherit;cursor:pointer}
+.btn{border:0;border-radius:10px;padding:10px 16px;font-weight:600;min-height:44px;white-space:nowrap}
+.dark{background:var(--ink);color:var(--bg)}
+.ghost{background:transparent;border:1.5px solid var(--line);color:var(--ink)}
+.ok{background:var(--green);color:#fff}
+.bad{background:var(--red);color:#fff}
+.heard{min-height:24px;color:var(--mute);font-size:14px;margin-top:6px}
+.err{color:var(--red);font-size:14px}
+.slip{margin-top:16px;border:2px dashed var(--ink);border-radius:16px;padding:14px}
+.line{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.line:last-of-type{border-bottom:0}
+.tag{font-weight:700;border-radius:8px;padding:4px 10px;font-size:15px;align-self:start;white-space:nowrap}
+.add{background:var(--greenbg);color:var(--green)}.rem{background:var(--redbg);color:var(--red)}.mov{background:var(--card);color:var(--ink)}
+.new{font-size:12px;font-weight:700;color:var(--red);margin-left:6px}
+.edit{display:grid;grid-template-columns:repeat(auto-fit,minmax(7.5em,1fr));gap:6px}
+.edit label,.lbl{font-size:12px;color:var(--mute)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+ul.list{margin:0;padding:0}
+ul.list li{list-style:none;padding:10px 0;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center}
+.items li{cursor:pointer}
+.q{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.code{font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
+.grow{flex:1}
+.cnt{display:grid;grid-template-columns:repeat(4,2.4em) 3em;text-align:right;font-variant-numeric:tabular-nums;font-size:14px;color:var(--mute)}
+.cnt b{color:var(--ink)}
+.note{font-size:13px;color:var(--mute);margin-top:10px}
+.empty{padding:20px;border:1.5px solid var(--line);border-radius:14px;color:var(--mute);text-align:center}
+.seg{display:flex;gap:6px;margin:6px 0 10px}
+.seg button{flex:1}
+.seg .on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.full{position:fixed;inset:0;z-index:20;background:var(--bg);overflow:auto}
+.center{min-height:100%;display:grid;place-items:center;padding:24px}
+.box{display:grid;gap:12px;width:min(360px,100%)}
+.sheet{position:fixed;inset:auto 0 0 0;z-index:15;background:var(--bg);border-top:2px solid var(--ink);border-radius:18px 18px 0 0;max-height:88vh;overflow:auto;padding:16px max(16px,env(safe-area-inset-left,0px)) calc(20px + env(safe-area-inset-bottom,0px));box-shadow:0 -8px 30px rgb(0 0 0/.15)}
+.scards{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+.scard{border:1.5px solid var(--line);border-radius:14px;padding:14px}
+.nums{display:flex;gap:16px;font:700 26px/1 "Inter Tight",sans-serif;margin:6px 0 10px;flex-wrap:wrap}
+.nums small{display:block;font:500 12px Inter,sans-serif;color:var(--mute)}
+.ctab{width:100%;border-collapse:collapse;font-size:14px}.ctab td{padding:5px 4px;border-bottom:1px solid var(--line)}.ctab td+td{text-align:right;font-variant-numeric:tabular-nums}
+.said{font-size:13px;margin:4px 0;color:var(--mute)}.said b{color:var(--ink);font-weight:500}
+.scroll{overflow-x:auto}
+#video{width:100%;max-height:60vh;background:#000;border-radius:14px}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;z-index:40;font-size:15px;max-width:90vw}
+.pill{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;background:var(--card);border:1px solid var(--line)}
+section.panel{margin-top:32px;border-top:3px solid var(--ink);padding-top:20px}
+</style>
+</head>
+<body>
+<!-- Sign in -->
+<div id="login" class="full" hidden><div class="center"><div class="box">
+  <img src="icon-192.png" alt="" width="72" height="72" style="border-radius:16px">
+  <h1>ASZ Stock</h1>
+  <p class="sub" style="margin:0">A Sports Zone stock counter. Sign in once with the Google account on this phone.</p>
+  <button class="btn dark" id="googleBtn">Sign in with Google</button>
+  <div class="err" id="loginErr"></div>
+</div></div></div>
+
+<!-- No access -->
+<div id="noaccess" class="full" hidden><div class="center"><div class="box">
+  <h2>Ask Gaurav to add you</h2>
+  <p class="sub" style="margin:0">This Google account is not on the staff list yet:</p>
+  <p><b id="naEmail"></b></p>
+  <p class="sub" style="margin:0">Gaurav adds it in Gaurav panel → Staff. Then press Check again.</p>
+  <div class="row"><button class="btn dark" id="naRetry">Check again</button><button class="btn ghost" id="naOut">Use another account</button></div>
+</div></div></div>
+
+<!-- Who is counting -->
+<div id="staffPick" class="full" hidden><div class="center"><div class="box">
+  <h2>Who is counting?</h2>
+  <div id="staffList" style="display:grid;gap:8px"></div>
+  <form id="staffOther" style="display:flex;gap:8px"><input id="staffName" placeholder="Other name" autocomplete="off"><button class="btn dark">OK</button></form>
+</div></div></div>
+
+<!-- Owner password -->
+<div id="ownLock" class="full" hidden><div class="center"><form id="ownForm" class="box">
+  <h2>Gaurav panel</h2>
+  <input id="ownPass" type="password" inputmode="numeric" autocomplete="off" placeholder="Password">
+  <div class="row" style="margin:0"><button class="btn dark">Open</button><button class="btn ghost" type="button" id="ownCancel">Cancel</button></div>
+  <div class="err" id="ownErr"></div>
+</form></div></div>
+
+<!-- Scanner -->
+<div id="scanner" class="full" hidden><div class="wrap">
+  <div class="top"><h2 style="margin:0">Scan tag</h2><button class="btn ghost" id="scanClose">Close</button></div>
+  <video id="video" playsinline muted></video>
+  <p class="sub" id="scanMsg">Point the camera at the barcode on the tag.</p>
+</div></div>
+
+<div id="app" hidden>
+<div class="wrap">
+  <div class="top">
+    <div><h1>ASZ Stock</h1><div class="sub" id="who"></div>
+      <div class="row" style="margin-top:8px"><button class="btn ghost" id="staffBtn">Counting as: —</button><button class="btn ghost" id="scanBtn">Scan tag</button><button class="btn ghost" id="ownerBtn" hidden>Gaurav panel</button></div></div>
+    <div style="text-align:right"><div class="big" id="totPcs">0</div><div class="sub" id="totSub">pieces</div><div class="sub" id="net"></div></div>
+  </div>
+  <div class="grid">
+    <section>
+      <div class="floors" id="floors"></div>
+      <div class="row" style="margin:-4px 0 14px"><button class="btn ghost" id="tagBtn">Barcode tags for this floor</button><button class="btn ghost" id="tagAll">Reprint all on floor</button></div>
+      <div class="mic">
+        <button class="micbtn" id="micBtn" aria-label="Speak"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+        <div class="say">
+          <form id="typeForm"><input id="typed" placeholder="SS Red Devil 4 piece MRP 6800" autocomplete="off"><button class="btn dark">Go</button></form>
+          <div class="heard" id="heard">Tap the mic and speak, e.g. “SS Red Devil 4 piece, MRP 6800, price 4700”.</div>
+        </div>
+      </div>
+      <div class="row" style="margin-top:6px"><label class="sub" style="display:flex;gap:6px;align-items:center">Voice language <select id="lang" style="width:auto;padding:4px 8px;font-size:14px"><option value="en-IN">Hinglish (English letters)</option><option value="hi-IN">Hindi</option></select></label></div>
+      <div id="slip"></div>
+      <h2 style="margin-top:24px">Recent</h2>
+      <ul class="list" id="recent"></ul>
+      <p class="note">Sold: “Red Devil 1 bik gaya”. Move: “Godown se ground 5 Red Devil”. Box: “Mavis 350, 10 dabbe, har dabbe me 6”. “MRP 1200” is MRP, “price 900” is selling price, “cost 700” is purchase price.</p>
+    </section>
+    <section>
+      <div style="display:flex;gap:8px;margin-bottom:8px"><input id="search" placeholder="Search item, brand or code"><select id="catF" style="width:auto"><option value="">All</option></select></div>
+      <div class="cnt" style="margin-left:auto;width:max-content;font-size:12px"><span>G</span><span>F1</span><span>F2</span><span>GD</span><span>Total</span></div>
+      <ul class="list items" id="items"></ul>
+      <p class="note">Tap an item to edit, sell, print its tags or merge a duplicate into it.</p>
+    </section>
+  </div>
+
+  <section class="panel" id="owner" hidden>
+    <div class="top"><h2 style="margin:0">Gaurav panel</h2><button class="btn ghost" id="oClose">Close</button></div>
+
+    <h3>Staff report</h3>
+    <div class="row" style="margin:0 0 10px"><input id="oDay" type="date" style="width:auto"><button class="btn dark" id="oAi">AI summary</button></div>
+    <div id="oSum" class="slip" hidden style="white-space:pre-wrap"></div>
+    <div id="oBody"></div>
+
+    <div class="top" style="margin-top:28px"><h3 style="margin:0">Fast and slow movers</h3><select id="mvDays" style="width:auto"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option></select></div>
+    <div id="movers"></div>
+
+    <h3 style="margin-top:28px">Supplier bill to stock</h3>
+    <div class="scard" style="display:grid;gap:10px">
+      <div class="edit"><div><label>Bill photo or PDF</label><input id="bFile" type="file" accept="image/*,application/pdf" multiple></div><div><label>Goes to floor</label><select id="bFloor"><option>GD</option><option>G</option><option>F1</option><option>F2</option></select></div><div><label>Supplier</label><input id="bSup"></div><div><label>Bill no / date</label><input id="bNo"></div></div>
+      <div class="row" style="margin:0"><button class="btn dark" id="bRead">Read bill</button><span class="sub" id="bMsg">Clear straight photo, or the PDF. Long bill: one photo per half page.</span></div>
+      <div id="bLines"></div>
+      <div class="mic" id="bInstrRow" hidden><button class="micbtn small" id="bMic" aria-label="Speak pricing"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><form id="bInstrForm" style="flex:1;display:flex;gap:8px"><input id="bInstr" placeholder="Selling price = cost + 40%, round to 9. MRP as on bill."><button class="btn dark">Apply</button></form></div>
+      <div class="row" style="margin:0" id="bSaveRow" hidden><button class="btn ok" id="bSave">Add all to stock</button><button class="btn ghost" id="bClear">Clear</button></div>
+    </div>
+
+    <h3 style="margin-top:28px">Staff</h3>
+    <p class="sub" style="margin:0 0 8px">Only these Google accounts can open the app.</p>
+    <ul class="list" id="accList"></ul>
+    <form id="accForm" class="edit" style="margin-top:8px"><div><label>Name</label><input id="accName" placeholder="Gyanesh"></div><div><label>Google email</label><input id="accEmail" type="email" placeholder="name@gmail.com"></div><div style="align-self:end"><button class="btn dark" style="width:100%">Add staff</button></div></form>
+
+    <h3 style="margin-top:28px">Settings</h3>
+    <div class="edit"><div><label>Gemini AI key</label><input id="keyIn" type="password" autocomplete="off" placeholder="Paste key"></div><div style="align-self:end"><button class="btn dark" id="keySave" style="width:100%">Save key</button></div></div>
+    <p class="sub" id="keyMsg"></p>
+    <div class="row"><button class="btn ghost" id="csv">Download stock CSV</button><button class="btn ghost" id="signOut">Sign out</button></div>
+  </section>
+</div>
+</div>
+
+<div id="sheet" class="sheet" hidden></div>
+<div id="toast" class="toast" hidden></div>
+
+<script type="module" src="app.js"></script>
+<script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
+</body>
+</html>
