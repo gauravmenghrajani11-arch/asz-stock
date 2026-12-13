@@ -110,8 +110,9 @@ $("staffBtn").onclick = () => { staff = ""; $("staffPick").hidden = false; showS
 function stock() { const s = {}; for (const e of entries) { const k = e.code; (s[k] ??= { G: 0, F1: 0, F2: 0, GD: 0 }); s[k][e.floor] = (s[k][e.floor] || 0) + (Number(e.qty) || 0); } return s; }
 const tot = c => c ? c.G + c.F1 + c.F2 + c.GD : 0;
 function soldMap(days) { const since = Date.now() - days * 864e5, m = {}; for (const e of entries) { const q = Number(e.qty) || 0; if (q < 0 && e.at >= since && e.reason === "sale") m[e.code] = (m[e.code] || 0) - q; } return m; }
-// Over quantity: 10+ pieces and more than 3x what sold in the last 90 days.
-const overQty = (st, sold90) => st >= 10 && st > 3 * (sold90 || 0);
+// Over quantity: item in stock 30+ days, 10+ pieces, and more than 3x what sold in the last 90 days.
+const aged = it => (Date.now() - (Number(it?.createdAt) || Date.now())) > 30 * 864e5;
+const overQty = (st, sold90, it) => aged(it) && st >= 10 && st > 3 * (sold90 || 0);
 function rateOf(g, price) { return g === "A" || g === "F" ? ((Number(price) || 0) > 2500 ? 18 : 5) : g; }
 function taxFor(name, cat, price) { const n = " " + norm(name) + " "; for (const [re, h, g, c] of TAX) if (re.test(n)) return { hsn: h, gst: rateOf(g, price), check: !!c }; const d = CATTAX[cat]; return d ? { hsn: d[0], gst: rateOf(d[1], price), check: !!d[2] } : { hsn: null, gst: null, check: true }; }
 function gstNow(it) { const h = String(it.hsn || ""); return /^6[1-4]/.test(h) ? rateOf("A", it.price || it.mrp) : it.gst; }
@@ -135,7 +136,7 @@ function renderItems() {
   if (!list.length) { $("items").innerHTML = `<div class="empty">${q || cf ? "No match" : "No items yet. Speak the first one."}</div>`; return; }
   $("items").innerHTML = list.slice(0, 400).map(it => {
     const c = s[it.code] || { G: 0, F1: 0, F2: 0, GD: 0 }, t = tot(c);
-    return `<li data-code="${esc(it.code)}"><div class="grow">${esc(it.name)}${overQty(t, s90[it.code]) ? ` <span class="new">▲ OVER QTY</span>` : ""}<div class="code">${esc(it.code)}${it.size ? " · " + esc(it.size) : ""}${it.price ? " · " + inr(it.price) : ""}${it.mrp ? " · MRP " + inr(it.mrp) : ""}${it.packSize ? " · box of " + esc(it.packSize) : ""}</div></div><div class="cnt"><span>${c.G}</span><span>${c.F1}</span><span>${c.F2}</span><span>${c.GD}</span><b>${t}</b></div></li>`;
+    return `<li data-code="${esc(it.code)}"><div class="grow">${esc(it.name)}${overQty(t, s90[it.code], it) ? ` <span class="new">▲ OVER QTY</span>` : ""}<div class="code">${esc(it.code)}${it.size ? " · " + esc(it.size) : ""}${it.price ? " · " + inr(it.price) : ""}${it.mrp ? " · MRP " + inr(it.mrp) : ""}${it.packSize ? " · box of " + esc(it.packSize) : ""}</div></div><div class="cnt"><span>${c.G}</span><span>${c.F1}</span><span>${c.F2}</span><span>${c.GD}</span><b>${t}</b></div></li>`;
   }).join("") + (list.length > 400 ? `<p class="sub">Showing 400 of ${list.length}. Search to narrow.</p>` : "");
 }
 $("search").oninput = renderItems; $("catF").onchange = renderItems;
@@ -324,7 +325,7 @@ function openItem(code) {
   const it = items[code]; if (!it) return; const c = stock()[code] || { G: 0, F1: 0, F2: 0, GD: 0 }, s90 = soldMap(90);
   const F = [["name", "Name"], ["brand", "Brand"], ["size", "Size"], ["color", "Color / pattern"], ["mrp", "MRP"], ["price", "Selling price"], ...(isOwner ? [["cost", "Cost price"]] : []), ["packSize", "Pieces per box"], ["hsn", "HSN"], ["gst", "GST %"], ["supplier", "Supplier"]];
   const others = Object.values(items).filter(o => o.code !== code).sort((a, b) => a.name.localeCompare(b.name));
-  $("sheet").innerHTML = `<div class="top"><div><h2 style="margin:0">${esc(it.name)}</h2><div class="code">${esc(code)} · ${esc(it.category)}${overQty(tot(c), s90[code]) ? ` · <span class="new">▲ OVER QTY</span>` : ""}</div></div><button class="btn ghost" id="shClose">Close</button></div>
+  $("sheet").innerHTML = `<div class="top"><div><h2 style="margin:0">${esc(it.name)}</h2><div class="code">${esc(code)} · ${esc(it.category)}${overQty(tot(c), s90[code], it) ? ` · <span class="new">▲ OVER QTY</span>` : ""}</div></div><button class="btn ghost" id="shClose">Close</button></div>
   <div class="nums">${FLOORS.map(([f]) => `<div>${c[f]}<small>${f}</small></div>`).join("")}<div style="color:var(--green)">${tot(c)}<small>total</small></div><div>${s90[code] || 0}<small>sold 90d</small></div></div>
   <div class="row" style="margin-top:0"><button class="btn ok" data-q="1">+1 on ${floor}</button><button class="btn bad" data-q="-1">Sold 1 from ${floor}</button><button class="btn ghost" id="shTags">Print tags</button></div>
   ${it.hsnCheck ? `<p class="err">HSN/GST set by rule. Please confirm once with your CA.</p>` : ""}
@@ -369,7 +370,7 @@ async function tagsPdf({ all = false, only = null } = {}) {
   if (!total) { toast("No new tags needed on floor " + floor); return; }
   if (total > 3000) { toast(total + " labels is too many at once. Print item by item.", 4000); return; }
   toast("Making " + total + " tags…");
-  try { if (!window.jspdf) await loadLib("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"); if (!window.JsBarcode) await loadLib("https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js"); }
+  try { if (!window.jspdf) await loadLib("./vendor/jspdf.umd.min.js"); if (!window.JsBarcode) await loadLib("./vendor/JsBarcode.all.min.js"); }
   catch (_) { toast("Could not load the tag maker. Check internet."); return; }
   const pdf = new window.jspdf.jsPDF({ orientation: "landscape", unit: "mm", format: [25, 50] }), cv = document.createElement("canvas"); let first = true;
   for (const { it, n } of list) {
@@ -449,7 +450,7 @@ function renderMovers() {
   const valOf = r => r.st * (Number(r.it.cost) || Number(r.it.price) || Number(r.it.mrp) || 0);
   const slow = rows.filter(r => r.st > 0 && !r.sd && (r.it.createdAt || 0) < since).sort((a, b) => valOf(b) - valOf(a)).slice(0, 15);
   const catS = {}; for (const r of rows) { const k = r.it.category || "Other"; catS[k] = (catS[k] || 0) + r.sd; }
-  const li = (r, x) => `<tr><td style="text-align:left">${esc(r.it.name)}${overQty(r.st, s90[r.it.code]) ? ` <span class="new">▲ OVER QTY</span>` : ""}<div class="code">${esc(r.it.code)}</div></td><td>${r.sd}</td><td>${r.st}</td><td>${x}</td></tr>`;
+  const li = (r, x) => `<tr><td style="text-align:left">${esc(r.it.name)}${overQty(r.st, s90[r.it.code], r.it) ? ` <span class="new">▲ OVER QTY</span>` : ""}<div class="code">${esc(r.it.code)}</div></td><td>${r.sd}</td><td>${r.st}</td><td>${x}</td></tr>`;
   $("movers").innerHTML = `<div class="scards"><div class="scard"><h3>Selling fast</h3>${fast.length ? `<table class="ctab"><tr class="sub"><td style="text-align:left">Item</td><td>Sold</td><td>Stock</td><td>Days left</td></tr>${fast.map(r => li(r, r.left == null ? "" : `<b style="color:${r.left < 15 ? "var(--red)" : "inherit"}">${r.left}${r.left < 15 ? " · reorder" : ""}</b>`)).join("")}</table>` : `<p class="sub">No sales yet in this period. Sales count when staff say “bik gaya” or press Sold.</p>`}</div>
   <div class="scard"><h3 style="color:var(--red)">● Not selling: sell fast</h3>${slow.length ? `<table class="ctab"><tr class="sub"><td style="text-align:left">Item</td><td>Sold</td><td>Stock</td><td>Value</td></tr>${slow.map(r => li(r, inr(valOf(r)))).join("")}</table><p class="sub">Put on offer, display in front, or push online.</p>` : `<p class="sub">Nothing stuck in this period.</p>`}</div>
   <div class="scard"><h3>Sales by category</h3><table class="ctab">${Object.entries(catS).filter(x => x[1]).sort((a, b) => b[1] - a[1]).map(([c, v]) => `<tr><td style="text-align:left">${esc(c)}</td><td>${v} pcs</td></tr>`).join("") || `<tr><td class="sub">No sales yet</td></tr>`}</table></div></div>`;
@@ -538,7 +539,7 @@ $("keySave").onclick = async () => { const k = $("keyIn").value.trim(); if (k.le
 $("csv").onclick = () => {
   const s = stock(), s90 = soldMap(90), rows = [["Code", "Item", "Brand", "Category", "Size", "Color", "G", "F1", "F2", "GD", "Total", "MRP", "Selling Price", "Cost Price", "Pieces per Box", "HSN", "GST %", "HSN to confirm", "Supplier", "Sold 90 days", "Flag"]];
   for (const it of Object.values(items).sort((a, b) => a.code.localeCompare(b.code))) { const c = s[it.code] || { G: 0, F1: 0, F2: 0, GD: 0 }, t = tot(c);
-    rows.push([it.code, it.name, it.brand, it.category, it.size, it.color, c.G, c.F1, c.F2, c.GD, t, it.mrp ?? "", it.price ?? "", it.cost ?? "", it.packSize ?? "", it.hsn ?? "", gstNow(it) ?? "", it.hsnCheck ? "Yes" : "", it.supplier ?? "", s90[it.code] || 0, overQty(t, s90[it.code]) ? "OVER QTY" : (t > 0 && !s90[it.code] ? "NOT SELLING" : "")]); }
+    rows.push([it.code, it.name, it.brand, it.category, it.size, it.color, c.G, c.F1, c.F2, c.GD, t, it.mrp ?? "", it.price ?? "", it.cost ?? "", it.packSize ?? "", it.hsn ?? "", gstNow(it) ?? "", it.hsnCheck ? "Yes" : "", it.supplier ?? "", s90[it.code] || 0, overQty(t, s90[it.code], it) ? "OVER QTY" : (t > 0 && !s90[it.code] && aged(it) ? "NOT SELLING" : "")]); }
   const csv = "﻿" + rows.map(r => r.map(v => { v = String(v ?? ""); if (/^[=+\-@]/.test(v)) v = "'" + v; return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(",")).join("\n");
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = `asz-stock-${todayStr()}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 };
