@@ -1,7 +1,7 @@
 // ASZ Stock: A Sports Zone stock counter. Firebase (free) for data + Google sign-in, Gemini (free key) for AI.
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc, onSnapshot, query, where, getDocs, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc, onSnapshot, query, where, getDocs, runTransaction, increment } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const fb = initializeApp({
   apiKey: "AIzaSyDWONCJSpujtLznRwZzydHpDYzaswnTzqk",
@@ -277,7 +277,7 @@ $("slip").onclick = async e => {
   const d = e.target.dataset?.drop; if (d != null) { pending.splice(+d, 1); renderSlip(); return; }
   if (e.target.id === "cancel") { pending = []; renderSlip(); return; }
   if (e.target.id !== "save") return;
-  e.target.disabled = true; const batch = Date.now() + "-" + Math.random().toString(36).slice(2, 6); let done = 0;
+  e.target.disabled = true; const batch = Date.now() + "-" + Math.random().toString(36).slice(2, 6); let done = 0; const newTags = [];
   try {
     for (const p of pending) {
       let code = p.code;
@@ -287,11 +287,14 @@ $("slip").onclick = async e => {
       if (p.action === "transfer") {
         await addDoc(collection(db, "entries"), { ...base, floor: p.floor, qty: -p.qty, reason: "transfer", to: p.toFloor });
         await addDoc(collection(db, "entries"), { ...base, floor: p.toFloor, qty: p.qty, reason: "transfer", from: p.floor });
+        moveTagged(code, p.floor, p.toFloor, p.qty); // tags travel with the pieces, never printed again
       } else await addDoc(collection(db, "entries"), { ...base, floor: p.floor, qty: p.action === "remove" ? -p.qty : p.qty, reason: p.reason });
+      if (p.action === "add" && p.qty > 0) newTags.push({ code, n: p.qty, fl: p.floor });
       done++;
     }
     pending = []; renderSlip(); $("typed").value = ""; toast("Saved ✓");
   } catch (err) { e.target.disabled = false; pending = pending.slice(done); renderSlip(); toast("Save failed: " + (err.code || err.message) + ". Saved lines were removed from the slip.", 5000); }
+  if (newTags.length) autoTags(newTags, "tags-" + todayStr() + "-" + batch.slice(-4));
 };
 async function nextCode(cat) {
   const pre = CATS[cat] || "OTH";
@@ -327,7 +330,7 @@ function openItem(code) {
   const others = Object.values(items).filter(o => o.code !== code).sort((a, b) => a.name.localeCompare(b.name));
   $("sheet").innerHTML = `<div class="top"><div><h2 style="margin:0">${esc(it.name)}</h2><div class="code">${esc(code)} · ${esc(it.category)}${overQty(tot(c), s90[code], it) ? ` · <span class="new">▲ OVER QTY</span>` : ""}</div></div><button class="btn ghost" id="shClose">Close</button></div>
   <div class="nums">${FLOORS.map(([f]) => `<div>${c[f]}<small>${f}</small></div>`).join("")}<div style="color:var(--green)">${tot(c)}<small>total</small></div><div>${s90[code] || 0}<small>sold 90d</small></div></div>
-  <div class="row" style="margin-top:0"><button class="btn ok" data-q="1">+1 on ${floor}</button><button class="btn bad" data-q="-1">Sold 1 from ${floor}</button><button class="btn ghost" id="shTags">Print tags</button></div>
+  <div class="row" style="margin-top:0"><button class="btn ok" data-q="1">+1 on ${floor}</button><button class="btn bad" data-q="-1">Sold 1 from ${floor}</button><button class="btn ghost" id="shTag1">Reprint 1 tag</button>${isOwner ? `<button class="btn ghost" id="shTags">Reprint all tags</button>` : ""}</div>
   ${it.hsnCheck ? `<p class="err">HSN/GST set by rule. Please confirm once with your CA.</p>` : ""}
   <div class="edit" style="margin-top:12px"><div><label>Category</label><select id="e_category">${Object.keys(CATS).map(k => `<option ${k === it.category ? "selected" : ""}>${k}</option>`).join("")}</select></div>${F.map(([k, l]) => `<div><label>${l}</label><input id="e_${k}" value="${esc(it[k] ?? "")}"></div>`).join("")}</div>
   <div class="row"><button class="btn dark" id="shSave">Save item</button></div>
@@ -340,6 +343,7 @@ $("sheet").onclick = async e => {
   if (t.id === "shClose") { $("sheet").hidden = true; return; }
   if (t.dataset.q) { const q = +t.dataset.q; t.disabled = true; try { await addDoc(collection(db, "entries"), { code, floor, qty: q, reason: q < 0 ? "sale" : "count", staff, uid: user.uid, email: user.email, said: q < 0 ? "Sold 1 (button)" : "+1 (button)", batch: "btn-" + Date.now(), at: Date.now() }); toast(q < 0 ? "Sold 1 ✓" : "+1 ✓"); openItem(code); } catch (err) { toast("Failed: " + err.code); t.disabled = false; } return; }
   if (t.id === "shTags") { tagsPdf({ only: code }); return; }
+  if (t.id === "shTag1") { tagsPdf({ only: code, one: true }); return; }
   if (t.id === "shSave") {
     const up = { category: $("e_category").value, hsnCheck: false }; for (const k of ["name", "brand", "size", "color", "hsn", "supplier"]) if ($("e_" + k)) up[k] = $("e_" + k).value.trim();
     for (const k of ["mrp", "price", "cost", "packSize", "gst"]) if ($("e_" + k)) { const v = $("e_" + k).value.trim(); up[k] = v === "" ? null : +v; }
@@ -360,34 +364,48 @@ $("sheet").onclick = async e => {
 };
 
 // ---------- barcode tags (50 x 25 mm) ----------
-async function tagsPdf({ all = false, only = null } = {}) {
-  const s = stock(), list = []; let total = 0;
-  for (const it of Object.values(items).sort((a, b) => a.code.localeCompare(b.code))) {
-    if (only && it.code !== only) continue;
-    const have = Math.max(0, (s[it.code]?.[floor]) || 0), done = all || only ? 0 : Math.max(0, Number(it.tagged?.[floor]) || 0), n = only ? Math.max(1, tot(s[it.code])) : have - done;
-    if (n > 0) { list.push({ it, n, have }); total += n; }
-  }
-  if (!total) { toast("No new tags needed on floor " + floor); return; }
-  if (total > 3000) { toast(total + " labels is too many at once. Print item by item.", 4000); return; }
-  toast("Making " + total + " tags…");
+// Each item gets ONE code (made once, at creation, from a locked counter). Each piece gets ONE tag:
+// tags print automatically on save, and items.tagged[floor] counts them, so no button prints them twice.
+async function drawTags(list, fileName) { // list: [{ it, n, fl }]
   try { if (!window.jspdf) await loadLib("./vendor/jspdf.umd.min.js"); if (!window.JsBarcode) await loadLib("./vendor/JsBarcode.all.min.js"); }
-  catch (_) { toast("Could not load the tag maker. Check internet."); return; }
+  catch (_) { toast("Could not load the tag maker. Check internet."); return false; }
   const pdf = new window.jspdf.jsPDF({ orientation: "landscape", unit: "mm", format: [25, 50] }), cv = document.createElement("canvas"); let first = true;
-  for (const { it, n } of list) {
+  for (const { it, n, fl } of list) {
     window.JsBarcode(cv, it.code, { format: "CODE128", displayValue: false, margin: 0, height: 50, width: 2 }); const img = cv.toDataURL("image/png");
     const pr = it.price ? "Rs. " + it.price : (it.mrp ? "MRP Rs. " + it.mrp : ""), nm = (it.name + (it.size ? " " + it.size : "")).replace(/[^\x20-\x7e]/g, "").slice(0, 32);
     for (let i = 0; i < n; i++) {
       if (!first) pdf.addPage([25, 50], "landscape"); first = false;
       pdf.setFont("helvetica", "bold"); pdf.setFontSize(7.5); pdf.text(nm, 2, 4); pdf.addImage(img, "PNG", 2, 5.2, 46, 10.5);
       pdf.setFontSize(8); pdf.text(it.code, 2, 19.6); pdf.setFontSize(9); pdf.text(pr, 48, 19.6, { align: "right" });
-      pdf.setFont("helvetica", "normal"); pdf.setFontSize(5.5); pdf.text("A SPORTS ZONE", 2, 23.4); pdf.text(only ? "" : floor, 48, 23.4, { align: "right" });
+      pdf.setFont("helvetica", "normal"); pdf.setFontSize(5.5); pdf.text("A SPORTS ZONE", 2, 23.4); pdf.text(fl || "", 48, 23.4, { align: "right" });
     }
   }
-  pdf.save(only ? `tag-${only}.pdf` : `tags-${floor}-${todayStr()}.pdf`);
-  if (!only) for (const { it, have } of list) { try { await updateDoc(doc(db, "items", it.code), { tagged: { ...(it.tagged || {}), [floor]: have } }); } catch (_) {} }
+  pdf.save(fileName + ".pdf");
+  return true;
+}
+function markTagged(code, fl, n) { return updateDoc(doc(db, "items", code), { ["tagged." + fl]: increment(n) }).catch(() => {}); }
+function moveTagged(code, from, to, n) { return updateDoc(doc(db, "items", code), { ["tagged." + from]: increment(-n), ["tagged." + to]: increment(n) }).catch(() => {}); }
+async function autoTags(lines, fileName) { // right after a save: tags only for the pieces just added
+  const list = lines.map(l => ({ it: items[l.code] || { code: l.code, name: l.code }, n: l.n, fl: l.fl })), total = list.reduce((a, l) => a + l.n, 0);
+  if (total > 3000) { toast(total + " tags is too many at once. Use the floor button item by item.", 4000); return; }
+  if (await drawTags(list, fileName)) { for (const l of lines) await markTagged(l.code, l.fl, l.n); toast(total + " barcode tags ready — print the PDF now", 4000); }
+}
+async function tagsPdf({ all = false, only = null, one = false } = {}) {
+  const s = stock(), list = []; let total = 0;
+  for (const it of Object.values(items).sort((a, b) => a.code.localeCompare(b.code))) {
+    if (only && it.code !== only) continue;
+    const have = Math.max(0, (s[it.code]?.[floor]) || 0), done = all || only ? 0 : Math.max(0, Number(it.tagged?.[floor]) || 0), n = one ? 1 : only ? Math.max(1, tot(s[it.code])) : have - done;
+    if (n > 0) { list.push({ it, n, have, fl: only ? "" : floor }); total += n; }
+  }
+  if (!total) { toast("All pieces on floor " + floor + " already have tags ✓"); return; }
+  if (total > 3000) { toast(total + " labels is too many at once. Print item by item.", 4000); return; }
+  if ((all || (only && !one)) && !confirm("This REPRINTS " + total + " tags that were already printed. Duplicate tags can cause confusion. Continue?")) return;
+  toast("Making " + total + " tags…");
+  if (!await drawTags(list, only ? `tag-${only}${one ? "-1" : ""}` : `tags-${floor}-${todayStr()}`)) return;
+  if (!only && !all) for (const { it, have } of list) { try { await updateDoc(doc(db, "items", it.code), { ["tagged." + floor]: have }); } catch (_) {} }
   toast(total + " tags ready (50×25 mm)");
 }
-$("tagBtn").onclick = () => tagsPdf(); $("tagAll").onclick = () => tagsPdf({ all: true });
+$("tagBtn").onclick = () => tagsPdf(); $("tagAll").onclick = () => { if (!isOwner) { toast("Only Gaurav can reprint tags"); return; } tagsPdf({ all: true }); };
 
 // ---------- scan tag ----------
 let scanStream = null, scanLoop = null;
@@ -506,18 +524,19 @@ $("bInstrForm").onsubmit = e => { e.preventDefault(); applyInstr($("bInstr").val
 let bRec = null;
 $("bMic").onclick = () => { if (bRec) { bRec.stop(); bRec = null; return; } bRec = listen($("bMic"), t => { bRec = null; $("bInstr").value = t; applyInstr(t); }, t => $("bInstr").value = t); };
 $("bSave").onclick = async e => {
-  if (!bill.length) return; e.target.disabled = true; const fl = $("bFloor").value, sup = $("bSup").value.trim(), no = $("bNo").value.trim(), batch = "bill-" + Date.now(); let n = 0;
+  if (!bill.length) return; e.target.disabled = true; const fl = $("bFloor").value, sup = $("bSup").value.trim(), no = $("bNo").value.trim(), batch = "bill-" + Date.now(); let n = 0; const newTags = [];
   try {
     for (const l of bill) {
       let code = l.code && items[l.code] ? l.code : null; const f = { mrp: l.mrp ?? null, price: l.price ?? null, cost: l.cost ?? null, hsn: l.hsn || null, gst: l.gst ?? null };
       if (!code) code = await createItem({ name: l.name, brand: "", category: l.category || "Other", size: "", color: "", ...f, supplier: sup || null, hsnCheck: false, packSize: null });
       else { const up = { supplier: sup || null }; for (const k in f) if (f[k] != null) up[k] = f[k]; await updateDoc(doc(db, "items", code), up); }
       await addDoc(collection(db, "entries"), { code, floor: fl, qty: Math.abs(parseInt(l.qty) || 1), reason: "purchase", supplier: sup, billNo: no, staff: "Gaurav", uid: user.uid, email: user.email, said: "Bill " + no + " " + sup, batch, isNew: !l.code, at: Date.now() }); n++;
+      newTags.push({ code, n: Math.abs(parseInt(l.qty) || 1), fl });
     }
     await addDoc(collection(db, "bills"), { supplier: sup, billNo: no, floor: fl, lines: bill.map(({ name, qty, cost, mrp, price, hsn, gst }) => ({ name, qty, cost, mrp, price, hsn, gst })), at: Date.now() });
-    $("bMsg").textContent = n + " lines added to " + fl + ". Print their tags with the floor button."; bill = []; $("bFile").value = ""; renderBill();
+    $("bMsg").textContent = n + " lines added to " + fl + ". Their barcode tags PDF is downloading now."; bill = []; $("bFile").value = ""; renderBill();
   } catch (err) { bill = bill.slice(n); renderBill(); $("bMsg").textContent = "Stopped after " + n + " lines (" + (err.code || err.message) + "). The saved lines were removed from the list; press Add again for the rest."; }
-  finally { e.target.disabled = false; }
+  finally { e.target.disabled = false; if (newTags.length) autoTags(newTags, "tags-bill-" + (no || todayStr()).replace(/[^\w-]/g, "")); }
 };
 
 // team access
